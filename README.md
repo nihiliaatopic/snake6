@@ -13,9 +13,15 @@ Open `index.html` in any browser. No build step and no dependencies.
 - **Normal mode:** numbers never go below 1.
   **Hard mode:** numbers count down to 0 and disappear. If the board empties, a fresh 1 appears.
 - The snake grows by one per number. You score the number's value. The walls wrap around, and biting your own tail ends the game.
-- **🎲 Dice / 🔢 Numbers** toggle switches between digits and dice faces.
+- The **Dice** checkbox shows dice faces instead of digits everywhere, including the sum display.
 
 ## Controls
 
-Arrow keys / WASD, swipe on the board, or the on-screen buttons.
-Space/P = pause, T = dice/numbers, H = hard mode, Enter = new game.
+Arrow keys / WASD, swipe on the board, or the on-screen arrow buttons (shown on touch devices).
+Space/P = pause, T = dice/digits, H = hard mode, Enter = new game, F1 = help.
+
+## Publishing (GitHub Pages)
+
+`.github/workflows/pages.yml` deploys `index.html` on every push to `main`.
+To turn it on, go to **Settings → Pages → Build and deployment → Source** and pick **GitHub Actions**.
+(Pages on a private repository needs a paid GitHub plan. Otherwise make the repository public.)
