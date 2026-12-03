@@ -1,5 +1,7 @@
 # Snake 6
 
+**▶ [Play it here](https://nihiliaatopic.github.io/snake6/)**
+
 A mathematical twist on the classic snake game, for young learners.
 Open `index.html` in any browser. No build step and no dependencies.
 
