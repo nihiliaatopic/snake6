@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Snake 6</title>
+<style>
+  :root {
+    --desk: #3d7473;
+    --face: #d4d0c8;
+    --hi: #ffffff;
+    --lo: #808080;
+    --dk: #404040;
+    --ink: #1e1e1e;
+    --title1: #0a246a;
+    --title2: #8aa8cc;
+    --field: #ffffff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--desk);
+    color: var(--ink);
+    font: 13px Tahoma, Geneva, "MS Sans Serif", Verdana, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 12px 6px;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* ---- Bevels ---- */
+  .raised {
+    background: var(--face);
+    border: 1px solid;
+    border-color: var(--hi) var(--dk) var(--dk) var(--hi);
+    box-shadow: inset -1px -1px var(--lo), inset 1px 1px #ece9e2;
+  }
+  .sunken {
+    border: 1px solid;
+    border-color: var(--lo) var(--hi) var(--hi) var(--lo);
+    box-shadow: inset 1px 1px var(--dk), inset -1px -1px #ece9e2;
+  }
+
+  /* ---- Window ---- */
+  .window { padding: 3px; width: max-content; max-width: 100%; }
+  .titlebar {
+    display: flex; align-items: center; gap: 6px;
+    background: linear-gradient(90deg, var(--title1), var(--title2));
+    color: #fff;
+    font-weight: bold;
+    padding: 3px 4px 3px 6px;
+    height: 22px;
+  }
+  .titlebar .icon { width: 14px; height: 14px; }
+  .titlebar .grow { flex: 1; }
+  .tbtn {
+    width: 18px; height: 16px; padding: 0;
+    font: bold 11px Tahoma, sans-serif; line-height: 12px; color: var(--ink);
+  }
+
+  /* ---- Toolbar ---- */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--lo);
+    box-shadow: 0 1px var(--hi);
+    margin-bottom: 6px;
+  }
+  .sep { width: 2px; align-self: stretch; border-left: 1px solid var(--lo); border-right: 1px solid var(--hi); margin: 0 2px; }
+  button {
+    font: inherit; color: var(--ink);
+    padding: 3px 12px; min-height: 24px;
+    cursor: pointer;
+  }
+  button.raised:active, button.pressed {
+    border-color: var(--dk) var(--hi) var(--hi) var(--dk);
+    box-shadow: inset 1px 1px var(--lo);
+    padding: 4px 11px 2px 13px;
+  }
+  button:focus-visible { outline: 1px dotted var(--ink); outline-offset: -5px; }
+  label.check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  input[type=checkbox] {
+    appearance: none; -webkit-appearance: none; margin: 0;
+    width: 13px; height: 13px; background: var(--field);
+    display: inline-grid; place-content: center; cursor: pointer;
+  }
+  input[type=checkbox]:checked::after {
+    content: ""; width: 7px; height: 4px;
+    border-left: 2px solid var(--ink); border-bottom: 2px solid var(--ink);
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  select {
+    font: inherit; color: var(--ink);
+    background: var(--field);
+    border-radius: 0;
+    padding: 2px 4px; height: 22px;
+  }
+
+  /* ---- Board ---- */
+  .content { padding: 0 4px 6px; }
+  #wrap { position: relative; padding: 2px; background: var(--face); width: max-content; margin: 0 auto; }
+  canvas#board { display: block; touch-action: none; }
+  #overlay {
+    position: absolute; inset: 2px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(80, 80, 76, 0.28);
+  }
+  #overlay.hidden { display: none; }
+  .dialog { padding: 3px; min-width: 220px; max-width: 86%; }
+  .dlg-body { padding: 14px 14px 12px; text-align: center; line-height: 1.5; }
+  .dlg-body p { margin: 0 0 12px; }
+  .dlg-body button { min-width: 80px; }
+
+  /* ---- Group box with the last sum ---- */
+  fieldset {
+    margin: 8px 0 0; padding: 6px 8px 8px;
+    border: 1px solid var(--lo);
+    box-shadow: 1px 1px var(--hi), inset 1px 1px var(--hi);
+  }
+  legend { padding: 0 4px; }
+  #sum { display: flex; align-items: center; gap: 6px; min-height: 34px; font-size: 18px; flex-wrap: wrap; }
+  #sum .hint { font-size: 12px; color: #555; }
+  #sum canvas { display: block; }
+
+  /* ---- D-pad (touch devices only) ---- */
+  #dpad {
+    display: none;
+    grid-template-columns: repeat(3, 56px);
+    grid-template-rows: repeat(2, 40px);
+    gap: 4px;
+    justify-content: center;
+    margin-top: 8px;
+  }
+  #dpad button { padding: 0; font-size: 16px; }
+  #dpad .up { grid-column: 2; grid-row: 1; }
+  #dpad .left { grid-column: 1; grid-row: 2; }
+  #dpad .down { grid-column: 2; grid-row: 2; }
+  #dpad .right { grid-column: 3; grid-row: 2; }
+  @media (pointer: coarse) { #dpad { display: grid; } }
+  @media (max-width: 480px) {
+    .speedlbl { display: none; }
+    .toolbar { gap: 5px; }
+    button { padding: 3px 9px; }
+    button.raised:active, button.pressed { padding: 4px 8px 2px 10px; }
+  }
+
+  /* ---- Status bar ---- */
+  .statusbar { display: flex; gap: 2px; margin-top: 2px; }
+  .statusbar div { padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+  .statusbar .wide { flex: 1; }
+
+  /* ---- Help window ---- */
+  #help { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.2); padding: 10px; z-index: 5; }
+  #help.hidden { display: none; }
+  #help .window { width: 440px; }
+  #help .body { padding: 10px 12px; line-height: 1.45; max-height: 70vh; overflow: auto; }
+  #help ul { margin: 6px 0; padding-left: 18px; }
+  #help li { margin: 3px 0; }
+  #help .ok { text-align: right; padding: 0 12px 10px; }
+</style>
+</head>
+<body>
+  <div class="window raised" id="main">
+    <div class="titlebar">
+      <canvas class="icon" id="titleIcon" width="14" height="14"></canvas>
+      <span class="grow">Snake 6</span>
+      <button class="tbtn raised" id="helpBtn" title="How to play (F1)" aria-label="Help">?</button>
+    </div>
+
+    <div class="toolbar">
+      <button class="raised" id="newBtn" title="New game (Enter)">New</button>
+      <button class="raised" id="pauseBtn" title="Pause (Space)">Pause</button>
+      <span class="sep"></span>
+      <label class="check" title="Show dice instead of digits (T)"><input type="checkbox" class="sunken" id="diceChk"> Dice</label>
+      <label class="check" title="Numbers count down to 0 and vanish (H)"><input type="checkbox" class="sunken" id="hardChk"> Hard</label>
+      <span class="sep"></span>
+      <label for="speedSel" class="speedlbl">Speed</label>
+      <select id="speedSel" class="sunken" title="Speed">
+        <option value="0">Slow</option>
+        <option value="1">Medium</option>
+        <option value="2">Fast</option>
+      </select>
+    </div>
+
+    <div class="content">
+      <div id="wrap" class="sunken">
+        <canvas id="board"></canvas>
+        <div id="overlay">
+          <div class="dialog raised">
+            <div class="titlebar"><span class="grow" id="dlgTitle">Snake 6</span></div>
+            <div class="dlg-body">
+              <p id="dlgMsg"></p>
+              <button class="raised" id="dlgBtn">OK</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <fieldset>
+        <legend>Last explosion</legend>
+        <div id="sum"></div>
+      </fieldset>
+
+      <div id="dpad">
+        <button class="raised up" data-dir="up" aria-label="Up">▲</button>
+        <button class="raised left" data-dir="left" aria-label="Left">◀</button>
+        <button class="raised down" data-dir="down" aria-label="Down">▼</button>
+        <button class="raised right" data-dir="right" aria-label="Right">▶</button>
+      </div>
+    </div>
+
+    <div class="statusbar">
+      <div class="sunken">Score: <span id="score">0</span></div>
+      <div class="sunken">Best: <span id="best">0</span></div>
+      <div class="sunken">Length: <span id="len">3</span></div>
+      <div class="sunken wide" id="pace" title="How often each number counts down by 1"></div>
+    </div>
+  </div>
+
+  <div id="help" class="hidden">
+    <div class="window raised" role="dialog" aria-labelledby="helpTitle">
+      <div class="titlebar">
+        <span class="grow" id="helpTitle">How to play Snake 6</span>
+        <button class="tbtn raised" id="helpClose" aria-label="Close">×</button>
+      </div>
+      <div class="body">
+        <ul>
+          <li>Eat a number <b>n</b> and an <b>n + 1</b> appears somewhere else.</li>
+          <li>Eat a <b>6</b> and it splits into a sum: 5+1, 4+2, 3+3, 4+1+1, 3+2+1 or 2+2+2.</li>
+          <li>Every 3 seconds each number counts down by 1. With more than 3 numbers on the
+            board this happens every 2 seconds, with more than 5 every 1.5 seconds.
+            The bar under each number shows the time left.</li>
+          <li><b>Normal:</b> numbers stop at 1. <b>Hard:</b> they count down to 0 and disappear.</li>
+          <li>Each number you eat adds its value to the score. The snake can go through the walls. Don't bite your own tail.</li>
+          <li><b>Dice</b> shows dice faces instead of digits everywhere.</li>
+        </ul>
+        <b>Keys</b>
+        <ul>
+          <li>Arrow keys or W A S D: steer &nbsp;·&nbsp; Space / P: pause</li>
+          <li>T: dice / digits &nbsp;·&nbsp; H: hard &nbsp;·&nbsp; Enter: new game</li>
+          <li>On a tablet: swipe on the board or use the arrow buttons.</li>
+        </ul>
+      </div>
+      <div class="ok"><button class="raised" id="helpOk">OK</button></div>
+    </div>
+  </div>
+
+<script>
+"use strict";
+
+// ---------- Configuration ----------
+const COLS = 16, ROWS = 16;
+// Muted, calm colours for the values 0–6.
+const COLORS = { 0: "#8c8b85", 1: "#a35a50", 2: "#ad7a4a", 3: "#9c8a45", 4: "#64825a", 5: "#56708c", 6: "#76628a" };
+// Ways a 6 can split (2 or 3 parts).
+const SPLITS = [[5, 1], [4, 2], [3, 3], [4, 1, 1], [3, 2, 1], [2, 2, 2]];
+const SPEEDS = [260, 180, 120]; // ms per step
+
+// Seconds between count-downs, depending on how many numbers are on the board.
+function decayInterval(m) {
+  if (m > 5) return 1.5;
+  if (m > 3) return 2;
+  return 3;
+}
+
+// ---------- Settings (persisted) ----------
+const settings = Object.assign(
+  { dice: false, hard: false, speed: 0 },
+  JSON.parse(localStorage.getItem("snake6.settings") || "{}")
+);
+function saveSettings() { localStorage.setItem("snake6.settings", JSON.stringify(settings)); }
+function bestKey() { return settings.hard ? "snake6.best.hard" : "snake6.best"; }
+
+// ---------- State ----------
+let snake, dir, dirQueue, tokens, grow, score, status, moveAcc, particles, lastSplit = null;
+// status: "ready" | "running" | "paused" | "over"
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("board");
+const ctx = canvas.getContext("2d");
+let cell = 28;
+
+function newGame() {
+  const y = Math.floor(ROWS / 2);
+  snake = [{ x: 5, y }, { x: 4, y }, { x: 3, y }];
+  dir = { x: 1, y: 0 };
+  dirQueue = [];
+  tokens = [];
+  particles = [];
+  grow = 0;
+  score = 0;
+  moveAcc = 0;
+  status = "ready";
+  lastSplit = null;
+  addToken(1);
+  renderSum();
+  updateStats();
+  showDialog("Snake 6", "Press an arrow key or swipe to start.", "Start");
+}
+
+// ---------- Helpers ----------
+const rand = (n) => Math.floor(Math.random() * n);
+const occupiedBySnake = (x, y) => snake.some((s) => s.x === x && s.y === y);
+const tokenAt = (x, y) => tokens.find((t) => t.x === x && t.y === y);
+
+function freeCells(filter) {
+  const out = [];
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++)
+      if (!occupiedBySnake(x, y) && !tokenAt(x, y) && (!filter || filter(x, y))) out.push({ x, y });
+  return out;
+}
+
+// Distance on a board that wraps around at the edges.
+function wrapDist(a, b, size) {
+  const d = Math.abs(a - b);
+  return Math.min(d, size - d);
+}
+
+function pickCell(near) {
+  const head = snake[0];
+  const farFromHead = (x, y) => wrapDist(x, head.x, COLS) + wrapDist(y, head.y, ROWS) >= 3;
+  let cells = [];
+  if (near) {
+    cells = freeCells((x, y) => {
+      const d = Math.max(wrapDist(x, near.x, COLS), wrapDist(y, near.y, ROWS));
+      return d >= 1 && d <= 3 && farFromHead(x, y);
+    });
+  }
+  if (!cells.length) cells = freeCells(farFromHead);
+  if (!cells.length) cells = freeCells();
+  return cells.length ? cells[rand(cells.length)] : null;
+}
+
+function addToken(v, near) {
+  const c = pickCell(near);
+  if (!c) return null;
+  const t = { x: c.x, y: c.y, v, t: 0, pop: 1, flash: 0 };
+  tokens.push(t);
+  return t;
+}
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rand(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ---------- Game logic ----------
+function step() {
+  if (dirQueue.length) dir = dirQueue.shift();
+  const head = snake[0];
+  const nx = (head.x + dir.x + COLS) % COLS;
+  const ny = (head.y + dir.y + ROWS) % ROWS;
+
+  // The tail moves away this step unless the snake is growing.
+  const body = grow > 0 ? snake : snake.slice(0, -1);
+  if (body.some((s) => s.x === nx && s.y === ny)) return gameOver();
+
+  snake.unshift({ x: nx, y: ny });
+  if (grow > 0) grow--; else snake.pop();
+
+  const tok = tokenAt(nx, ny);
+  if (tok) eat(tok);
+}
+
+function eat(tok) {
+  tokens.splice(tokens.indexOf(tok), 1);
+  score += tok.v;
+  grow += 1;
+  burst(tok.x, tok.y, COLORS[tok.v], tok.v === 6 ? 16 : 6);
+
+  if (tok.v < 6) {
+    addToken(tok.v + 1);
+  } else {
+    const parts = shuffle(SPLITS[rand(SPLITS.length)].slice());
+    for (const p of parts) addToken(p, tok);
+    lastSplit = parts;
+    renderSum();
+  }
+  if (!tokens.length) addToken(1);
+  updateStats();
+}
+
+function decay(dtSec) {
+  const interval = decayInterval(tokens.length);
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    const t = tokens[i];
+    if (!settings.hard && t.v <= 1) { t.t = 0; continue; }
+    t.t += dtSec / interval;
+    if (t.t >= 1) {
+      t.t = 0;
+      t.v -= 1;
+      t.flash = 1;
+      if (t.v <= 0) {
+        burst(t.x, t.y, COLORS[0], 5);
+        tokens.splice(i, 1);
+      }
+    }
+  }
+  // Hard mode: never leave the board empty.
+  if (!tokens.length) addToken(1);
+  updatePace();
+}
+
+function gameOver() {
+  status = "over";
+  const key = bestKey();
+  const best = +(localStorage.getItem(key) || 0);
+  let extra = "";
+  if (score > best) {
+    localStorage.setItem(key, score);
+    extra = "<br>New best score!";
+  }
+  updateStats();
+  showDialog("Game over", `The snake bit its tail.<br>Score: <b>${score}</b>${extra}`, "New game");
+}
+
+// ---------- Input ----------
+const DIRS = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+const dirName = (d) => Object.keys(DIRS).find((n) => DIRS[n].x === d.x && DIRS[n].y === d.y);
+
+function start() { status = "running"; hideDialog(); }
+
+function turn(name) {
+  if (status === "over" || !$("help").classList.contains("hidden")) return;
+  const d = DIRS[name];
+  if (status === "ready") {
+    if (d.x === -dir.x && d.y === -dir.y) return; // can't start by reversing
+    start();
+  } else if (status === "paused") {
+    start();
+  }
+  const last = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+  if ((d.x === last.x && d.y === last.y) || (d.x === -last.x && d.y === -last.y)) return;
+  if (dirQueue.length < 3) dirQueue.push(d);
+}
+
+function togglePause() {
+  if (status === "running") {
+    status = "paused";
+    showDialog("Paused", "The game is paused.", "Continue");
+  } else if (status === "paused" || status === "ready") {
+    start();
+  }
+  updateButtons();
+}
+
+function dialogAction() {
+  if (status === "over") newGame();
+  else start();
+}
+
+const KEYMAP = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", w: "up", s: "down", a: "left", d: "right" };
+document.addEventListener("keydown", (e) => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const helpOpen = !$("help").classList.contains("hidden");
+  if (helpOpen) {
+    if (k === "Escape" || k === "Enter") { e.preventDefault(); closeHelp(); }
+    return;
+  }
+  if (KEYMAP[k]) { e.preventDefault(); turn(KEYMAP[k]); }
+  else if (k === " " || k === "p") { e.preventDefault(); togglePause(); }
+  else if (k === "Enter") { e.preventDefault(); if (status === "over") newGame(); else if (status !== "running") start(); }
+  else if (k === "t") setDice(!settings.dice);
+  else if (k === "h") setHard(!settings.hard);
+  else if (k === "F1") { e.preventDefault(); openHelp(); }
+});
+
+// Swipe on the board.
+let touchStart = null;
+canvas.addEventListener("touchstart", (e) => {
+  const t = e.changedTouches[0];
+  touchStart = { x: t.clientX, y: t.clientY };
+  e.preventDefault();
+}, { passive: false });
+canvas.addEventListener("touchend", (e) => {
+  if (!touchStart) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - touchStart.x, dy = t.clientY - touchStart.y;
+  touchStart = null;
+  e.preventDefault();
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 20) return;
+  if (Math.abs(dx) > Math.abs(dy)) turn(dx > 0 ? "right" : "left");
+  else turn(dy > 0 ? "down" : "up");
+}, { passive: false });
+
+document.querySelectorAll("#dpad button").forEach((b) => {
+  b.addEventListener("pointerdown", (e) => { e.preventDefault(); turn(b.dataset.dir); });
+});
+
+// ---------- Toolbar ----------
+function setDice(on) { settings.dice = on; saveSettings(); updateButtons(); renderSum(); }
+function setHard(on) {
+  settings.hard = on;
+  saveSettings();
+  updateButtons();
+  newGame(); // a different difficulty starts a fresh game with its own best score
+}
+
+$("diceChk").addEventListener("change", (e) => setDice(e.target.checked));
+$("hardChk").addEventListener("change", (e) => setHard(e.target.checked));
+$("speedSel").addEventListener("change", (e) => { settings.speed = +e.target.value; saveSettings(); e.target.blur(); });
+$("newBtn").addEventListener("click", newGame);
+$("pauseBtn").addEventListener("click", togglePause);
+$("dlgBtn").addEventListener("click", dialogAction);
+
+function openHelp() {
+  if (status === "running") togglePause();
+  $("help").classList.remove("hidden");
+  $("helpOk").focus();
+}
+function closeHelp() { $("help").classList.add("hidden"); }
+$("helpBtn").addEventListener("click", openHelp);
+$("helpClose").addEventListener("click", closeHelp);
+$("helpOk").addEventListener("click", closeHelp);
+
+function updateButtons() {
+  $("diceChk").checked = settings.dice;
+  $("hardChk").checked = settings.hard;
+  $("speedSel").value = settings.speed;
+  $("pauseBtn").classList.toggle("pressed", status === "paused");
+}
+
+function updateStats() {
+  $("score").textContent = score;
+  $("best").textContent = Math.max(score, +(localStorage.getItem(bestKey()) || 0));
+  $("len").textContent = snake.length + grow;
+  updatePace();
+}
+
+function updatePace() {
+  const m = tokens.length;
+  const txt = `${m} number${m === 1 ? "" : "s"} → every ${decayInterval(m)} s`;
+  const el = $("pace");
+  if (el.textContent !== txt) el.textContent = txt;
+}
+
+function showDialog(title, html, button) {
+  $("dlgTitle").textContent = title;
+  $("dlgMsg").innerHTML = html;
+  $("dlgBtn").textContent = button;
+  $("overlay").classList.remove("hidden");
+  updateButtons();
+}
+function hideDialog() { $("overlay").classList.add("hidden"); updateButtons(); }
+
+// ---------- Effects ----------
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = 1.2 + Math.random() * 2.2;
+    particles.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, color });
+  }
+}
+
+// ---------- Drawing ----------
+function shade(hex, amt) {
+  // amt > 0 lightens towards white, < 0 darkens towards black
+  const n = parseInt(hex.slice(1), 16);
+  let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const t = amt > 0 ? 255 : 0, p = Math.abs(amt);
+  r = Math.round(r + (t - r) * p); g = Math.round(g + (t - g) * p); b = Math.round(b + (t - b) * p);
+  return `rgb(${r},${g},${b})`;
+}
+
+const PIPS = {
+  1: [[0.5, 0.5]],
+  2: [[0.28, 0.28], [0.72, 0.72]],
+  3: [[0.28, 0.28], [0.5, 0.5], [0.72, 0.72]],
+  4: [[0.28, 0.28], [0.72, 0.28], [0.28, 0.72], [0.72, 0.72]],
+  5: [[0.28, 0.28], [0.72, 0.28], [0.5, 0.5], [0.28, 0.72], [0.72, 0.72]],
+  6: [[0.28, 0.26], [0.72, 0.26], [0.28, 0.5], [0.72, 0.5], [0.28, 0.74], [0.72, 0.74]],
+};
+
+// Draws one number as a bevelled tile (digits) or a die face (dice) at x,y with size s.
+function drawFace(c, v, x, y, s, dice) {
+  const color = COLORS[v];
+  const base = dice ? "#f2f0e8" : color;
+  const b = Math.max(1, Math.round(s * 0.07));
+  c.fillStyle = base;
+  c.fillRect(x, y, s, s);
+  // bevel
+  c.fillStyle = dice ? "#ffffff" : shade(color, 0.35);
+  c.fillRect(x, y, s, b); c.fillRect(x, y, b, s);
+  c.fillStyle = dice ? "#9b998f" : shade(color, -0.35);
+  c.fillRect(x, y + s - b, s, b); c.fillRect(x + s - b, y, b, s);
+  // outline
+  c.strokeStyle = "rgba(0,0,0,0.45)";
+  c.lineWidth = 1;
+  c.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+
+  if (dice) {
+    c.fillStyle = shade(color, -0.1);
+    for (const [px, py] of PIPS[v] || []) {
+      c.beginPath();
+      c.arc(x + px * s, y + py * s, s * 0.095, 0, Math.PI * 2);
+      c.fill();
+    }
+  } else {
+    c.fillStyle = "#fff";
+    c.font = `bold ${Math.round(s * 0.62)}px Tahoma, Geneva, Verdana, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText(v, x + s / 2, y + s / 2 + s * 0.04);
+  }
+}
+
+function drawToken(t) {
+  const scale = (1 - t.pop * 0.6) * (1 + t.flash * 0.18);
+  const s = Math.round(cell * 0.82 * scale);
+  const x = Math.round((t.x + 0.5) * cell - s / 2);
+  const y = Math.round((t.y + 0.46) * cell - s / 2);
+  drawFace(ctx, t.v, x, y, s, settings.dice);
+
+  // Count-down bar: time left before this number steps back.
+  if (settings.hard || t.v > 1) {
+    const bw = Math.round(cell * 0.82), bh = Math.max(2, Math.round(cell * 0.08));
+    const bx = Math.round((t.x + 0.09) * cell), by = Math.round((t.y + 1) * cell - bh - 1);
+    ctx.fillStyle = "rgba(0,0,0,0.12)";
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = "#4a4a48";
+    ctx.fillRect(bx, by, Math.round(bw * (1 - t.t)), bh);
+  }
+}
+
+function drawSnake() {
+  const n = snake.length;
+  const p = Math.max(1, Math.round(cell * 0.08));
+  for (let i = n - 1; i >= 0; i--) {
+    const s = snake[i];
+    const x = s.x * cell + p, y = s.y * cell + p, w = cell - 2 * p;
+    ctx.fillStyle = i === 0 ? "#4d6a47" : i % 2 ? "#6f8c66" : "#759370";
+    ctx.fillRect(x, y, w, w);
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, w);
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.fillRect(x, y + w - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, w);
+  }
+  // Eyes
+  const h = snake[0];
+  const cx = (h.x + 0.5) * cell, cy = (h.y + 0.5) * cell;
+  const px = -dir.y, py = dir.x;
+  const e = Math.max(3, Math.round(cell * 0.2)), q = Math.max(2, Math.round(cell * 0.1));
+  for (const side of [-1, 1]) {
+    const ex = Math.round(cx + dir.x * cell * 0.14 + px * side * cell * 0.2 - e / 2);
+    const ey = Math.round(cy + dir.y * cell * 0.14 + py * side * cell * 0.2 - e / 2);
+    ctx.fillStyle = "#f2f0e8";
+    ctx.fillRect(ex, ey, e, e);
+    ctx.fillStyle = "#1e1e1e";
+    ctx.fillRect(ex + Math.round((e - q) / 2 + dir.x * (e - q) / 2), ey + Math.round((e - q) / 2 + dir.y * (e - q) / 2), q, q);
+  }
+}
+
+function draw() {
+  for (let y = 0; y < ROWS; y++)
+    for (let x = 0; x < COLS; x++) {
+      ctx.fillStyle = (x + y) % 2 ? "#dcdad2" : "#e3e1d9";
+      ctx.fillRect(x * cell, y * cell, cell, cell);
+    }
+  tokens.forEach(drawToken);
+  drawSnake();
+  for (const p of particles) {
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    const s = Math.max(2, cell * 0.14 * p.life);
+    ctx.fillRect(p.x * cell - s / 2, p.y * cell - s / 2, s, s);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// A small face drawn into its own canvas (used for the sum and the title icon).
+function faceCanvas(v, size, target) {
+  const dpr = window.devicePixelRatio || 1;
+  const c = target || document.createElement("canvas");
+  c.width = size * dpr; c.height = size * dpr;
+  c.style.width = size + "px"; c.style.height = size + "px";
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawFace(g, v, 0, 0, size, settings.dice);
+  return c;
+}
+
+function renderSum() {
+  const el = $("sum");
+  el.innerHTML = "";
+  faceCanvas(6, 14, $("titleIcon"));
+  if (!lastSplit) {
+    el.innerHTML = '<span class="hint">Eat a 6 and it will split into a sum.</span>';
+    return;
+  }
+  const sign = (t) => { const s = document.createElement("span"); s.textContent = t; return s; };
+  el.append(faceCanvas(6, 30), sign("="));
+  lastSplit.forEach((p, i) => {
+    if (i) el.append(sign("+"));
+    el.append(faceCanvas(p, 30));
+  });
+}
+
+function resize() {
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const availW = window.innerWidth - 40;
+  const availH = window.innerHeight - (touch ? 330 : 250);
+  const avail = Math.min(availW, availH, 512);
+  cell = Math.max(14, Math.floor(avail / COLS));
+  const dpr = window.devicePixelRatio || 1;
+  canvas.style.width = cell * COLS + "px";
+  canvas.style.height = cell * ROWS + "px";
+  canvas.width = cell * COLS * dpr;
+  canvas.height = cell * ROWS * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener("resize", resize);
+
+// ---------- Main loop ----------
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(100, now - last);
+  last = now;
+  const sec = dt / 1000;
+
+  if (status === "running") {
+    moveAcc += dt;
+    const ms = SPEEDS[settings.speed] || SPEEDS[0];
+    while (moveAcc >= ms && status === "running") {
+      moveAcc -= ms;
+      step();
+    }
+    if (status === "running") decay(sec);
+  }
+
+  for (const t of tokens) {
+    t.pop = Math.max(0, t.pop - sec * 4);
+    t.flash = Math.max(0, t.flash - sec * 4);
+  }
+  for (const p of particles) {
+    p.x += p.vx * sec; p.y += p.vy * sec; p.life -= sec * 1.8;
+  }
+  particles = particles.filter((p) => p.life > 0);
+
+  draw();
+  requestAnimationFrame(frame);
+}
+
+resize();
+newGame();
+updateButtons();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
